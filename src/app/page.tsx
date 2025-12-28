@@ -1,65 +1,189 @@
-import Image from "next/image";
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import AppHeader from '../components/AppHeader';
+import TaskForm from '../components/TaskForm';
+import TaskList from '../components/TaskList';
+import DraggableHeader from '../components/DraggableHeader';
+import { Task } from '../types';
+import { callGemini } from '../utils/aiService';
 
 export default function Home() {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [isAiBreakingDown, setIsAiBreakingDown] = useState(false);
+  const [isAiBriefing, setIsAiBriefing] = useState(false);
+  const [aiBriefingMessage, setAiBriefingMessage] = useState<string | null>(null);
+  const [taskName, setTaskName] = useState<string>('');
+  const [taskDueDate, setTaskDueDate] = useState<string>('');
+
+  // Initialize
+  useEffect(() => {
+    const savedTasks = localStorage.getItem('anime_tasks');
+    if (savedTasks) {
+      try {
+        setTasks(JSON.parse(savedTasks));
+      } catch (e) { console.error(e); }
+    } else {
+      setTasks([
+        { id: 1, name: "Hoàn thành Core System", dueDate: "", completed: false, createdAt: Date.now() },
+        { id: 2, name: "Thiết kế UI Anime Theme", dueDate: "", completed: false, createdAt: Date.now() },
+      ]);
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('anime_tasks', JSON.stringify(tasks));
+  }, [tasks]);
+
+  const handleAddTask = (e: React.FormEvent) => {
+    const newTask: Task = {
+      id: Date.now(),
+      name: taskName.trim(),
+      dueDate: taskDueDate,
+      completed: false,
+      createdAt: Date.now(),
+    };
+
+    setTasks(prev => [newTask, ...prev]);
+    setTaskName('');
+    setTaskDueDate('');
+  };
+
+  const handleAiBreakdown = async () => {
+    setIsAiBreakingDown(true);
+    
+    const systemPrompt = "Bạn là một Hệ thống Chiến thuật Anime (Tactical AI System). Nhiệm vụ của bạn là nhận vào một mục tiêu lớn và chia nhỏ nó thành 3 đến 5 nhiệm vụ con (sub-missions) cụ thể, hành động được ngay. Output chỉ trả về một JSON Array chứa các string (tên nhiệm vụ con), không kèm markdown hay text thừa. Ví dụ: [\"Kiểm tra perimeter\", \"Hack hệ thống\"]. Ngôn ngữ: Tiếng Việt.";
+    
+    const result = await callGemini(`Phân tích mục tiêu: "${taskName}". Hãy chia nhỏ mục tiêu này.`, systemPrompt);
+
+    if (result) {
+      try {
+        const cleanJson = result.replace(/```json/g, '').replace(/```/g, '').trim();
+        const subTasks: string[] = JSON.parse(cleanJson);
+        
+        if (Array.isArray(subTasks)) {
+          const newTasks: Task[] = subTasks.map((name, i) => ({
+            id: Date.now() + i,
+            name: name,
+            dueDate: taskDueDate,
+            completed: false,
+            createdAt: Date.now() + i
+          }));
+          
+          setTasks(prev => [...newTasks, ...prev]);
+          setTaskName('');
+          setTaskDueDate('');
+        }
+      } catch (e) {
+        console.error("AI JSON Parse Error", e);
+        alert("Hệ thống AI gặp lỗi khi phân tích dữ liệu.");
+      }
+    } else {
+      alert("Kết nối tới máy chủ AI thất bại.");
+    }
+    
+    setIsAiBreakingDown(false);
+  };
+
+  const handleAiBriefing = async () => {
+    if (tasks.filter(t => !t.completed).length === 0) {
+      setAiBriefingMessage("Hệ thống sạch bóng. Không có nhiệm vụ nào cần báo cáo, Chỉ huy!");
+      return;
+    }
+
+    setIsAiBriefing(true);
+    setAiBriefingMessage(null);
+
+    const activeTaskNames = tasks.filter(t => !t.completed).map(t => t.name).join(", ");
+    const systemPrompt = "Bạn là một AI trợ lý ảo phong cách Anime Cyberpunk (lạnh lùng nhưng trung thành, gọi người dùng là 'Chỉ huy' hoặc 'Commander'). Hãy phân tích danh sách các nhiệm vụ đang chờ và đưa ra một lời nhận xét ngắn gọn (tối đa 2 câu) để báo cáo tình hình hoặc thúc giục người dùng làm việc. Ngôn ngữ: Tiếng Việt.";
+    
+    const result = await callGemini(`Danh sách nhiệm vụ hiện tại: ${activeTaskNames}`, systemPrompt);
+    
+    if (result) {
+      setAiBriefingMessage(result);
+    }
+    setIsAiBriefing(false);
+  };
+
+  const handleDeleteTask = (id: number) => {
+    if (window.confirm('Xác nhận hủy bỏ nhiệm vụ này?')) {
+      setTasks(prev => prev.filter(task => task.id !== id));
+    }
+  };
+
+  const handleToggleTask = (id: number) => {
+    setTasks(prev => prev.map(task => 
+      task.id === id ? { ...task, completed: !task.completed } : task
+    ));
+  };
+
+  const handleDragStart = (index: number) => setDraggedIndex(index);
+  const handleDragOver = (e: React.DragEvent, index: number) => e.preventDefault();
+  const handleDrop = (e: React.DragEvent, targetIndex: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === targetIndex) return;
+    const newTasks = [...tasks];
+    const [draggedItem] = newTasks.splice(draggedIndex, 1);
+    newTasks.splice(targetIndex, 0, draggedItem);
+    setTasks(newTasks);
+    setDraggedIndex(null);
+  };
+
+  const handleMoveTask = (index: number, direction: 'top' | 'up' | 'down' | 'bottom') => {
+    const newTasks = [...tasks];
+    const [item] = newTasks.splice(index, 1);
+    switch (direction) {
+      case 'top': newTasks.unshift(item); break;
+      case 'up': if (index > 0) newTasks.splice(index - 1, 0, item); else newTasks.unshift(item); break;
+      case 'down': if (index < newTasks.length) newTasks.splice(index + 1, 0, item); else newTasks.push(item); break;
+      case 'bottom': newTasks.push(item); break;
+    }
+    setTasks(newTasks);
+  };
+
+  const handleClearCompleted = () => setTasks(prev => prev.filter(t => !t.completed));
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-screen bg-[#09090b] text-white font-sans selection:bg-pink-500 selection:text-white overflow-x-hidden relative">
+      <DraggableHeader />
+      
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-purple-900/20 rounded-full blur-[120px] animate-pulse" />
+        <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-cyan-900/20 rounded-full blur-[120px] animate-pulse delay-1000" />
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-size-[30px_30px] mask-[radial-gradient(ellipse_at_center,black_40%,transparent_100%)]" />
+      </div>
+
+      <div className="container mx-auto px-4 py-6 max-w-2xl relative z-10">
+        <AppHeader
+          tasks={tasks}
+          isAiBriefing={isAiBriefing}
+          aiBriefingMessage={aiBriefingMessage}
+          onAiBriefing={handleAiBriefing}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+
+        <TaskForm
+          taskName={taskName}
+          taskDueDate={taskDueDate}
+          isAiBreakingDown={isAiBreakingDown}
+          onTaskNameChange={setTaskName}
+          onTaskDueDateChange={setTaskDueDate}
+          onAddTask={handleAddTask}
+          onAiBreakdown={handleAiBreakdown}
+        />
+
+        <TaskList
+          tasks={tasks}
+          draggedIndex={draggedIndex}
+          onDelete={handleDeleteTask}
+          onToggle={handleToggleTask}
+          onMove={handleMoveTask}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
+          onClearCompleted={handleClearCompleted}
+        />
+      </div>
     </div>
   );
 }
