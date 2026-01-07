@@ -1,5 +1,7 @@
 const { app, BrowserWindow, screen, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('fs').promises;
+const os = require('os');
 
 let user32 = null;
 
@@ -29,20 +31,55 @@ if (process.platform === 'win32') {
 let mainWindow;
 let isDragging = false;
 
+// Data storage functions
+const getDataPath = () => {
+  const appDataPath = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+  const appDir = path.join(appDataPath, 'AnimeTaskTracker');
+  return path.join(appDir, 'tasks.json');
+};
+
+const ensureDataDir = async () => {
+  const dataPath = getDataPath();
+  const dir = path.dirname(dataPath);
+  try {
+    await fs.access(dir);
+  } catch {
+    await fs.mkdir(dir, { recursive: true });
+  }
+};
+
+ipcMain.handle('save-data', async (event, data) => {
+  try {
+    await ensureDataDir();
+    await fs.writeFile(getDataPath(), JSON.stringify(data, null, 2));
+  } catch (error) {
+    console.error('Error saving data:', error);
+  }
+});
+
+ipcMain.handle('load-data', async () => {
+  try {
+    const data = await fs.readFile(getDataPath(), 'utf8');
+    return JSON.parse(data);
+  } catch (error) {
+    return [];
+  }
+});
+
 function createWidget() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
 
   mainWindow = new BrowserWindow({
-    width: 400,
-    height: 600,
-    x: width - 420,
-    y: 20,
+    width: 500,
+    height: height,
+    x: width - 500,
+    y: 0,
     frame: false,
     transparent: true,
-    resizable: false,
+    resizable: true,
     skipTaskbar: true,
     type: 'desktop',
-    hasShadow: false,
+    hasShadow: true,
     alwaysOnTop: false,
     webPreferences: {
       nodeIntegration: true,

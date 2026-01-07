@@ -43,7 +43,7 @@ export default function AppHeader({
         <span className="text-xs font-bold tracking-[0.2em] text-gray-400 uppercase">System Active</span>
       </div>
       
-      <h1 className="text-5xl md:text-6xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 drop-shadow-[0_0_15px_rgba(236,72,153,0.5)]">
+      <h1 className="text-5xl md:text-6xl font-black italic tracking-tighter text-transparent bg-clip-text bg-linear-to-r from-pink-500 via-purple-500 to-cyan-500 drop-shadow-[0_0_15px_rgba(236,72,153,0.5)]">
         TASK<span className="text-white">FORCE</span>
       </h1>
       

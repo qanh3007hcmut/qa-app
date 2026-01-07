@@ -42,7 +42,7 @@ export default function TaskList({
           <span className="text-xs font-mono text-gray-500">DRAG TO REORDER PRIORITY</span>
         </div>
 
-        <div className="space-y-0 relative min-h-[100px]">
+        <div className="space-y-0 relative min-h-25 overflow-y-auto no-scrollbar">
           {activeTasks.length === 0 ? (
             <div className="text-center py-12 border-2 border-dashed border-white/10 rounded-xl">
               <p className="text-gray-500">No active missions. Systems clear.</p>

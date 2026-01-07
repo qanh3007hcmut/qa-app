@@ -2,7 +2,6 @@
 
 import React, { useRef } from 'react';
 import { Sparkles, Zap, BrainCircuit } from 'lucide-react';
-import { Task } from '../types';
 
 interface TaskFormProps {
   taskName: string;
@@ -58,14 +57,12 @@ export default function TaskForm({
         </div>
         
         <div className="flex gap-2">
-          <div className="relative">
-            <input 
-              type="date" 
-              value={taskDueDate}
-              onChange={(e) => onTaskDueDateChange(e.target.value)}
-              className="bg-white/5 text-gray-300 border border-white/10 rounded-lg px-3 py-3 text-sm focus:border-pink-500 focus:outline-none h-full"
-            />
-          </div>
+          <input 
+            type="date" 
+            value={taskDueDate}
+            onChange={(e) => onTaskDueDateChange(e.target.value)}
+            className="flex-1 bg-white/5 text-gray-300 border border-white/10 rounded-lg px-3 py-3 text-sm focus:border-pink-500 focus:outline-none h-full"
+          />
 
           <button
             type="button"
@@ -80,7 +77,7 @@ export default function TaskForm({
           <button
             type="submit"
             disabled={!taskName.trim() || isAiBreakingDown}
-            className="bg-white text-black font-black uppercase tracking-wider px-6 py-3 rounded-lg hover:bg-linear-to-r hover:from-pink-500 hover:to-purple-500 hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
+            className="flex-1 bg-white justify-center text-black font-black uppercase tracking-wider px-6 py-3 rounded-lg hover:bg-linear-to-r hover:from-pink-500 hover:to-purple-500 hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
           >
             <Zap size={18} fill="currentColor" /> Deploy
           </button>
